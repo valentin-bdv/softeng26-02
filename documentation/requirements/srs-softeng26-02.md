@@ -5,6 +5,7 @@
 | Version | Date | Description |
 |---|---|---|
 | 0.1 | 26/11/2026 | General sections (introduction, overall description, non-functional requirements, glossary) |
+| 0.2 | 28/11/2026 | Data requirements (section 4), UC3 and UC4, use case writing rules (section 3) |
 
 ---
 
@@ -90,6 +91,7 @@ cloud "Eurostat GISCO\nCountries" as gisco
 user --> front
 client --> api
 admin --> cli
+admin --> api : MVC
 front --> api
 cli --> api
 api --> db
@@ -192,6 +194,19 @@ Each use case is described with the template below, and has an activity diagram 
 | **Alternative flows** | Errors and variants, numbered after the step where they start |
 | **Postconditions** | What is true at the end |
 | **Diagrams** | Links to the activity (and state) diagrams |
+
+**Reference example:** UC3 (section 3.3) applies this template. Copy its structure and headings for every use case.
+
+Writing rules, so that all use cases read as one document:
+
+- **Headings:** the fields are written as in UC3: `**ID and name:**` and `**Actor:**` on one line each, then `**Preconditions**`, `**Main flow**`, `**Alternative flows**`, `**Postconditions**`, `**Diagrams**` as bold headings followed by a list.
+- **Architectures:** when the two architectures behave differently, say it in one sentence ("layered: ...; MVC: ...") instead of writing the use case twice.
+- **Entity names:** use the names of the conceptual data model (section 4.2): Country, Indicator, Observation, CustomIndex, IndexComponent, ImportJob, and their status values (DRAFT, COMPUTED, PUBLISHED, ARCHIVED; SCHEDULED, RUNNING, COMPLETED, FAILED).
+- **API calls:** write the HTTP method and the full path with the `/api` prefix, in code format, for example `GET /api/countries/{iso3}`.
+- **Errors:** use the same status codes everywhere: 400 invalid input (NFR-SEC-03), 404 unknown resource, 503 database unavailable (NFR-REL-04).
+- **Period:** write "from 1975 to the latest available year" (DR-06), never a fixed end year.
+- **Requirements:** cite the related requirement IDs (NFR-..., DR-...) in parentheses where they apply.
+- **Diagrams:** link both the `.puml` source and the rendered `.svg`, for both architectures, as in UC3.
 
 ### 3.1 UC1 — Display the world map for one indicator and one year
 
