@@ -1,4 +1,4 @@
-@startuml uc1_activity
+@startuml softeng26-02-uc01-activity
 !include ../style.puml
 
 skinparam titleFontColor #B8860B
@@ -16,16 +16,16 @@ note right
   Preconditions:
   - indicator list already loaded
   - country geometry (GISCO) loaded once and cached
-  - year slider limited to 1975-2025
+  - year slider from 1975 to the latest available year
 end note
 
 |Front-end|
-:Request the observations\n""GET /indicators/{code}/observations?year={y}"";
+:Request the observations\n""GET /api/indicators/{code}/observations?year={y}"";
 
 |API|
 :Validate the indicator code and the year;
 
-if (Indicator known and year in 1975-2025?) then (no)
+if (Indicator known and year\nfrom 1975 to the latest available year?) then (no)
   :Return an error\n(400 / 404);
   |Front-end|
   :Show an error message;
