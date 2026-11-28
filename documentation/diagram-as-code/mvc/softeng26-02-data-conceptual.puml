@@ -1,4 +1,4 @@
-@startuml data-conceptual
+@startuml softeng26-02-data-conceptual
 !include ../style.puml
 
 ' Conceptual data model - MVC architecture.

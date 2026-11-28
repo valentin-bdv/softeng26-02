@@ -1,4 +1,4 @@
-@startuml uc2_state
+@startuml softeng26-02-uc02-state
 !include ../style.puml
 
 ' Title, arrows, and arrow labels in decision-block golden yellow;
@@ -11,7 +11,7 @@ skinparam ArrowFontColor #B8860B
 skinparam nodesep 80
 skinparam ranksep 65
 
-title UC2 - Animation of an indicator over time (1975–2025)
+title UC2 - Animation of an indicator over time (1975 to the latest available year)
 
 state Idle
 state Loading
@@ -76,7 +76,7 @@ Active -up--> Loading : selectIndicator or\nchangePeriod
 Active -down-> [*] : closeView
 
 note right of Active
-  Defaults: startYear = 1975, endYear = 2025.
+  Defaults: startYear = 1975, endYear = latest available year.
   Global colour scale is fixed on entry so colours
   keep the same meaning across all frames.
   Map geometry is never reloaded; only fill colours update.
