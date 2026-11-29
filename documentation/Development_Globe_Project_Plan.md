@@ -53,13 +53,6 @@ An interactive world map showing how countries have evolved over the last 50 yea
 | UC7 | Administer the import and update of World Bank and GISCO data | No (admin) |
 
 ---
-Diagrams:
-
-*UC1 activity diagram. Source: [softeng26-02-uc01-activity.puml](diagram-as-code/layered/softeng26-02-uc01-activity.puml)*
-![UC1 – Display the world map for one indicator and one year](diagram-as-code/layered/softeng26-02-uc01-activity.svg)
-
-*UC2 state diagram. Source: [softeng26-02-uc02-state.puml](diagram-as-code/layered/softeng26-02-uc02-state.puml)*
-![UC2 – Animation of an indicator over time](diagram-as-code/layered/softeng26-02-uc02-state.svg)
 
 ### State diagrams
 
