@@ -1,0 +1,145 @@
+@startuml uc5_activity
+!include ../style.puml
+
+skinparam titleFontColor #B8860B
+title UC5 - Create a custom index and get the country ranking (MVC)
+
+|#FAFAFA|API client|
+|#E6E6E6|Controller|
+|#DCDCDC|Model|
+
+|API client|
+start
+:Send the index definition\n""POST /api/indices""\n(name, description, components:\nindicator code, weight, normalisation, direction);
+note right
+  Preconditions:
+  - indicators and observations imported (UC7)
+  - API and database available
+  - the API client can be a script, curl or Postman
+  UC5 has no View: the desktop and smartphone
+  Views do not offer it, the JSON response
+  is the only representation.
+end note
+
+|Controller|
+:Validate the request body\n(FastAPI router, Pydantic schema);
+
+if (Name given, 1 to 10 different indicators,\nweights > 0 summing to 1,\nnormalisation MIN_MAX or Z_SCORE,\ndirection HIGHER or LOWER_IS_BETTER?) then (no)
+  :Return an error (400)\nexplaining the invalid field;
+  |API client|
+  stop
+else (yes)
+endif
+
+|Model|
+:Load the Indicators by code;
+
+if (Query succeeded?) then (no)
+  |Controller|
+  :Return an error (503);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Controller|
+if (All indicators known?) then (no)
+  :Return an error (404)\nlisting the unknown codes;
+  |API client|
+  stop
+else (yes)
+endif
+
+|Model|
+:Create the CustomIndex (status DRAFT)\nand its IndexComponents;
+
+|Controller|
+:Return 201 Created\n(index id, status DRAFT);
+
+|API client|
+:Request the ranking for one year\n""GET /api/indices/{id}/ranking?year={y}"";
+
+|Controller|
+if (Year given and within 1975 to the\nlatest available year?) then (no)
+  :Return an error (400);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Model|
+:Load the CustomIndex, its IndexComponents\nand the Observations of its indicators\nfor the year;
+
+if (Query succeeded?) then (no)
+  |Controller|
+  :Return an error (503);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Controller|
+if (Index found?) then (no)
+  :Return an error (404);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Model|
+:Keep the countries that have a value\nfor every indicator of the index;
+note right
+  Missing values have no Observation row
+  (DR-04): a country with a missing value
+  is excluded, never counted as 0.
+end note
+
+if (At least 2 countries left?) then (no)
+  |Controller|
+  :Return an error (404)\n"Not enough data to rank countries\nfor this year" (status stays DRAFT);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Model|
+:Normalise each indicator over the kept countries:\n- MIN_MAX: (x - min) / (max - min)\n- Z_SCORE: (x - mean) / standard deviation\n- LOWER_IS_BETTER: reverse the normalised value;
+
+:Compute each score = sum of (weight x normalised value),\nsort by score (highest first) and assign the ranks;
+
+if (Status is DRAFT?) then (yes)
+  :Set the CustomIndex status to COMPUTED;
+else (no)
+endif
+
+|Controller|
+:Return 200 OK: the ranking (rank, ISO3 code,\nname, score) and the excluded countries\nwith their missing indicators;
+note right
+  The ranking is computed on demand
+  and never stored (DR-08).
+  Lifecycle of the index: see
+  softeng26-02-state-custom-index.puml
+end note
+
+|API client|
+if (Share the index?) then (yes)
+  :Send ""POST /api/indices/{id}/publish"";
+  |Model|
+  if (Status is COMPUTED?) then (no)
+    |Controller|
+    :Return an error (400)\n"Compute a ranking first";
+    |API client|
+    stop
+  else (yes)
+  endif
+  |Model|
+  :Set the CustomIndex status to PUBLISHED;
+  |Controller|
+  :Return 200 OK\n(index listed in ""GET /api/indices"");
+  |API client|
+else (no)
+endif
+
+stop
+
+@enduml
