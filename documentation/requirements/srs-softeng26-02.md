@@ -6,6 +6,7 @@
 |---|---|---|
 | 0.1 | 26/11/2026 | General sections (introduction, overall description, non-functional requirements, glossary) |
 | 0.2 | 28/11/2026 | Data requirements (section 4), UC3 and UC4, use case writing rules (section 3) |
+| 0.3 | 29/11/2026 | UC1 & UC2 (section 3) |
 
 ---
 
@@ -208,13 +209,101 @@ Writing rules, so that all use cases read as one document:
 - **Requirements:** cite the related requirement IDs (NFR-..., DR-...) in parentheses where they apply.
 - **Diagrams:** link both the `.puml` source and the rendered `.svg`, for both architectures, as in UC3.
 
+---
+
 ### 3.1 UC1 — Display the world map for one indicator and one year
 
-*To be written by Anthony.*
+**ID and name:** UC1 — Display the world map for one indicator and one year
+
+**Actor:** User
+
+**Preconditions**
+
+- The web application is open (layered: the responsive frontend; MVC: the desktop view `desktop.html` or the smartphone view `mobile.html`).
+- The country list (ISO3 code, name) and the indicator list are loaded.
+- The country geometries (GISCO) are loaded once and cached by the frontend.
+- Data is available from 1975 to the latest available year.
+
+**Main flow**
+
+1. The user selects an indicator and a year, from 1975 to the latest available year (DR-06).
+2. The frontend requests the values from the REST API: `GET /api/indicators/{code}/observations?year={y}`.
+3. The API validates the indicator code and the year (NFR-SEC-03). Layered: the service layer validates; MVC: the Controller validates.
+4. The API reads the Observation of each Country for this Indicator and year, one value per ISO3 code. Layered: the data access layer reads; MVC: the Model reads.
+5. The API computes the colour-scale bounds and returns the values by ISO3 code, with the unit of the Indicator and the bounds (NFR-PERF-01). Layered: the service layer computes; MVC: the Model computes.
+6. The frontend joins the values to the Country geometries on the ISO3 code (DR-02) and applies the colour scale (NFR-USE-03).
+7. The frontend draws the map and its legend with the indicator name, the unit and the year (NFR-USE-01). Countries without an Observation are drawn in grey and labelled "No data" (NFR-USE-02).
+8. The user hovers (desktop) or taps (smartphone) a country; the frontend shows a tooltip with the country, value, unit and year (NFR-USE-04).
+
+**Alternative flows**
+
+- **3a. Invalid input:** the indicator code is malformed or the year is outside the period from 1975 to the latest available year. The API returns HTTP 400 with an explanation (NFR-SEC-03) and the frontend shows the error message. The use case ends.
+- **3b. Unknown indicator:** no Indicator has this code. The API returns HTTP 404 and the frontend shows "Indicator not found". The use case ends.
+- **4a. Database unavailable:** the API returns HTTP 503 and the frontend shows an error message with a retry button (NFR-REL-04, NFR-USE-05). Retrying restarts at step 2.
+- **7a. No data for the year:** no Country has an Observation for this Indicator and year. The frontend shows the message "No data for this year" and draws all Countries in grey (NFR-USE-02, DR-04). This is not an error.
+- **7b. Country without geometry:** a Country without a GISCO geometry (Channel Islands, Kosovo, Saint Martin) has no shape to colour. It is not drawn on the map, and its data stays available in the API (DR-02).
+
+**Postconditions**
+
+- The map of the selected Indicator and year is displayed with its legend.
+- No data has been changed (read-only use case, NFR-SEC-01).
+- After an error (3a, 3b, 4a), no map is drawn for the new selection and an error message is shown.
+
+**Diagrams**
+
+- Activity diagram for layered: [softeng26-02-uc01-activity.puml](../diagram-as-code/layered/softeng26-02-uc01-activity.puml) ([SVG](../diagram-as-code/layered/softeng26-02-uc01-activity.svg))
+- Activity diagram for mvc: [softeng26-02-uc01-activity.puml](../diagram-as-code/mvc/softeng26-02-uc01-activity.puml) ([SVG](../diagram-as-code/mvc/softeng26-02-uc01-activity-mvc.svg))
+
+---
 
 ### 3.2 UC2 — Animate the evolution of an indicator over time
 
-*To be written by Anthony.*
+**ID and name:** UC2 — Animate the evolution of an indicator over a period of years
+
+**Actor:** User
+
+**Preconditions**
+
+- The web application is open (layered: the responsive frontend; MVC: the desktop view `desktop.html` or the smartphone view `mobile.html`).
+- The country list (ISO3 code, name) and the indicator list are loaded.
+- The country geometries (GISCO) are loaded once and cached by the frontend.
+- Data is available from 1975 to the latest available year.
+
+**Main flow**
+
+1. The user selects an indicator and a period, by default from 1975 to the latest available year (DR-06).
+2. The frontend requests the values of all the years of the period in one call: `GET /api/indicators/{code}/observations?from={y1}&to={y2}` (NFR-PERF-02). The country geometries are not reloaded.
+3. The API validates the indicator code and the period (NFR-SEC-03), reads the Observations of the period and returns them with the unit of the Indicator. Layered: the service layer and the data access layer; MVC: the Controller and the Model.
+4. The frontend computes one colour scale for the whole period. The scale stays fixed, so a colour keeps the same meaning in every year.
+5. The frontend draws the map of the first year of the period, as in UC1 (steps 6 and 7), and waits in the paused state.
+6. The user presses play, if the current year is before the last year of the period. A timer starts. The player (timer and current year) runs in the frontend: in the layered architecture in the responsive frontend, in MVC in each of the two Views.
+7. At each tick, the frontend moves to the next year and only recolours the map, in less than 200 ms (NFR-PERF-03). The legend shows the current year (NFR-USE-01).
+8. When the last year of the period is reached, the animation stops in the finished state.
+
+**Alternative flows**
+
+- **2a. New selection during loading:** the user selects another indicator or period while the data is loading. The previous request is cancelled and the flow restarts at step 2.
+- **3a. Request refused or database unavailable:** the API returns HTTP 400 for invalid input (NFR-SEC-03), HTTP 404 for an unknown indicator, or HTTP 503 (NFR-REL-04). The frontend shows an error message with a retry button (NFR-USE-05). Retrying, or selecting another indicator, restarts at step 2.
+- **3b. Empty period:** no Observation exists for this Indicator over the period. The frontend shows "No data available for this period" (NFR-USE-02). The user selects another indicator or period, and the flow restarts at step 2.
+- **7a. Pause:** the user pauses. The timer stops and the map stays on the current year. Play resumes the animation.
+- **7b. Timeline:** the user moves the timeline to a year. The current year is set to this year, the map is recoloured and the animation is paused.
+- **7c. Speed:** the user changes the speed. The timer interval is updated, in any state of the animation.
+- **7d. Missing values:** a Country without an Observation for the current year is drawn in grey, as in UC1 (NFR-USE-02, DR-04).
+- **8a. Replay:** at the end of the period, the user presses replay. The current year returns to the first year, the map is recoloured and the animation plays again.
+- **After step 5, any step:** the user selects another indicator or changes the period. The animation stops and the flow restarts at step 2.
+
+**Postconditions**
+
+- The map shows the current year with a colour scale unchanged over the period.
+- The timer runs only while the animation is playing.
+- No data has been changed (read-only use case, NFR-SEC-01).
+- After an error (3a) or an empty period (3b), no animation is available until a new selection succeeds.
+
+**Diagrams**
+
+- State diagram, for layered and MVC: [softeng26-02-uc02-state.puml](../diagram-as-code/layered/softeng26-02-uc02-state.puml) ([SVG](../diagram-as-code/layered/softeng26-02-uc02-state.svg))
+
+---
 
 ### 3.3 UC3 — View a country profile
 

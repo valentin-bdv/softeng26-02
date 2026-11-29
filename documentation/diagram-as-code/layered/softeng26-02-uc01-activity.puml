@@ -1,13 +1,14 @@
-@startuml softeng26-02-uc01-activity
+@startuml softeng26-02-uc01-activity-layered
 !include ../style.puml
 
 skinparam titleFontColor #B8860B
-title UC1 - Display the world map for one indicator and one year
+title UC1 - Display the world map for one indicator and one year\nLayered architecture
 
 |#FAFAFA|User|
-|#F0F0F0|Front-end|
-|#E6E6E6|API|
-|#DCDCDC|Database|
+|#F0F0F0|Web UI (responsive)|
+|#E6E6E6|REST API|
+|#DCDCDC|Service layer|
+|#D2D2D2|Data access layer|
 
 |User|
 start
@@ -19,36 +20,40 @@ note right
   - year slider from 1975 to the latest available year
 end note
 
-|Front-end|
+|Web UI (responsive)|
 :Request the observations\n""GET /api/indicators/{code}/observations?year={y}"";
 
-|API|
+|Service layer|
 :Validate the indicator code and the year;
 
 if (Indicator known and year\nfrom 1975 to the latest available year?) then (no)
+  |REST API|
   :Return an error\n(400 / 404);
-  |Front-end|
+  |Web UI (responsive)|
   :Show an error message;
   stop
 else (yes)
 endif
 
-|Database|
-:Read the observations of the indicator\nfor the year (one value per ISO3 code);
+|Data access layer|
+:Query the database\n(one value per ISO3 code);
 
 if (Query succeeded?) then (no)
-  |API|
+  |REST API|
   :Return an error (503);
-  |Front-end|
+  |Web UI (responsive)|
   :Show an error message with a retry button;
   stop
 else (yes)
 endif
 
-|API|
-:Return the values by ISO3 code\nwith unit and colour-scale bounds;
+|Service layer|
+:Compute the colour-scale bounds\nand attach the unit;
 
-|Front-end|
+|REST API|
+:Return the values by ISO3 code (JSON);
+
+|Web UI (responsive)|
 :Join the values to the country geometry\non the ISO3 code;
 :Apply the colour scale;
 
@@ -62,7 +67,7 @@ endif
 |User|
 :Hover (desktop) or tap (smartphone) a country;
 
-|Front-end|
+|Web UI (responsive)|
 :Show the tooltip\n(country, value, unit, year);
 
 stop
