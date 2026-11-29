@@ -1,0 +1,62 @@
+@startuml state_custom_index
+!include ../style.puml
+
+' Same colours as the UC2 state diagram: title, arrows and
+' arrow labels in golden yellow, state text in grey.
+skinparam titleFontColor #B8860B
+skinparam ArrowColor #B8860B
+skinparam ArrowFontColor #B8860B
+skinparam nodesep 70
+skinparam ranksep 60
+
+title CustomIndex - Lifecycle of a custom index (layered)
+
+state Draft
+state Computed
+state "Published (shared)" as Published
+state Archived
+state checkData <<choice>>
+
+Draft : entry / status = DRAFT, saved by\nCustomIndexRepository
+Draft : definition (name, components)\ncannot be changed after creation
+
+Computed : entry / status = COMPUTED
+Computed : rank(year) / ranking computed on demand,\nnot stored
+
+Published : entry / status = PUBLISHED
+Published : rank(year) / ranking computed on demand,\nnot stored
+Published : listed in GET /api/indices (shared)
+
+Archived : entry / status = ARCHIVED
+Archived : not listed any more; definition and\nrankings stay readable by id
+
+[*] --> Draft : create(name, components)\n[valid body and indicators known]\n/ POST /api/indices returns 201
+
+Draft --> checkData : rank(year)
+checkData --> Computed : [at least 2 countries\nwith every value]\n/ return the ranking
+checkData --> Draft : [fewer than 2 countries]\n/ return 404 "Not enough data"
+
+Computed --> Published : publish\n/ POST /api/indices/{id}/publish
+Draft --> Draft : publish\n/ return 400 "Compute a ranking first"
+
+Draft --> Archived : archive [administrator key]
+Computed --> Archived : archive [administrator key]
+Published --> Archived : archive [administrator key]
+
+note right of Computed
+  Layered architecture: every transition is
+  decided by CustomIndexService (services package)
+  and the new status is saved by
+  CustomIndexRepository (repositories package).
+  The REST API (api package) only receives the
+  requests and returns the responses.
+end note
+
+note bottom of Archived
+  archive = POST /api/indices/{id}/archive,
+  with the administrator key in an HTTP header
+  (NFR-SEC-02): used to withdraw an obsolete
+  or inappropriate index. Archived is final.
+end note
+
+@enduml
