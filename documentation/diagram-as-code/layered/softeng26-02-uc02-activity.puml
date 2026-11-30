@@ -1,0 +1,78 @@
+@startuml softeng26-02-uc02-activity-layered
+!include ../style.puml
+
+skinparam titleFontColor #B8860B
+title UC2 - Animate the evolution of an indicator over a period of years\nLayered architecture
+
+|#FAFAFA|User|
+|#F0F0F0|Web UI (responsive)|
+|#E6E6E6|REST API|
+|#DCDCDC|Service layer|
+|#D2D2D2|Data access layer|
+
+|User|
+start
+:Choose an indicator and a period;
+note right
+  Preconditions:
+  - indicator list already loaded
+  - country geometry (GISCO) loaded once and cached
+  - period from 1975 to the latest available year
+end note
+
+|Web UI (responsive)|
+:Request all the years in one call\n""GET /api/indicators/{code}/observations?from={y1}&to={y2}"";
+
+|Service layer|
+:Validate the indicator code and the period;
+
+if (Indicator known and period\nfrom 1975 to the latest available year?) then (no)
+  |REST API|
+  :Return an error\n(400 / 404);
+  |Web UI (responsive)|
+  :Show an error message;
+  stop
+else (yes)
+endif
+
+|Data access layer|
+:Query the database\n(one value per year and ISO3 code);
+
+if (Query succeeded?) then (no)
+  |REST API|
+  :Return an error (503);
+  |Web UI (responsive)|
+  :Show an error message with a retry button;
+  stop
+else (yes)
+endif
+
+|REST API|
+:Return the values by year and ISO3 code\nwith the unit (JSON);
+
+|Web UI (responsive)|
+if (At least one value in the period?) then (no)
+  :Show the message\n"No data available for this period";
+  stop
+else (yes)
+endif
+
+:Compute one fixed colour scale for the period\nand draw the map of the first year (paused);
+
+|User|
+:Press play;
+
+|Web UI (responsive)|
+while (Current year\n< last year?) is (yes)
+  :On each tick, move to the next year\nand only recolour the map;
+endwhile (no)
+
+:Stop the animation (finished);
+note right
+  Pause, timeline, speed and replay:
+  see the UC2 state diagram.
+end note
+
+stop
+
+@enduml

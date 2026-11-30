@@ -301,7 +301,10 @@ Writing rules, so that all use cases read as one document:
 
 **Diagrams**
 
-- State diagram, for layered and MVC: [softeng26-02-uc02-state.puml](../diagram-as-code/layered/softeng26-02-uc02-state.puml) ([SVG](../diagram-as-code/layered/softeng26-02-uc02-state.svg))
+- Activity diagram for layered: [softeng26-02-uc02-activity.puml](../diagram-as-code/layered/softeng26-02-uc02-activity.puml) ([SVG](../diagram-as-code/layered/softeng26-02-uc02-activity.svg))
+- Activity diagram for mvc: [softeng26-02-uc02-activity.puml](../diagram-as-code/mvc/softeng26-02-uc02-activity.puml) ([SVG](../diagram-as-code/mvc/softeng26-02-uc02-activity.svg))
+- State diagram, for layered: [softeng26-02-uc02-state.puml](../diagram-as-code/layered/softeng26-02-uc02-state.puml) ([SVG](../diagram-as-code/layered/softeng26-02-uc02-state.svg))
+- State diagram, for mvc: [softeng26-02-uc02-state.puml](../diagram-as-code/mvc/softeng26-02-uc02-state.puml) ([SVG](../diagram-as-code/mvc/softeng26-02-uc02-state.svg))
 
 ---
 
