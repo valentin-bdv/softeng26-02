@@ -1,0 +1,85 @@
+@startuml uc6_activity
+!include ../style.puml
+
+skinparam titleFontColor #B8860B
+title UC6 - Export data as CSV or JSON (layered)
+
+|#FAFAFA|API client|
+|#F0F0F0|API|
+|#E6E6E6|Service|
+|#DCDCDC|Database|
+
+|API client|
+start
+:Send ""GET /api/observations""\n""?countries={iso3,...}&indicators={code,...}""\n""&from={y1}&to={y2}&format={json|csv}"";
+note right
+  Preconditions:
+  - indicators and observations imported (UC7)
+  - API and database available
+  - API client: a script, curl, Postman,
+    or the CLI ""globe export"" (layered)
+end note
+
+|API|
+:Validate the parameters\n(api package, Pydantic schema);
+
+if (ISO3 format for every country code,\nvalid indicator code format,\nfrom ≤ to, period within 1975\nto the latest available year?) then (no)
+  :Return an error (400)\nexplaining the invalid parameter\n(NFR-SEC-03);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Service|
+:Check the countries and indicators\n(services package);
+
+|Database|
+:Read Country and Indicator records by code\n(repositories package);
+
+if (Query succeeded?) then (no)
+  |API|
+  :Return an error (503);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Service|
+if (All countries and indicators known?) then (no)
+  |API|
+  :Return an error (404)\n(NFR-REL-01);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Database|
+:Read Observations matching\ncountries, indicators and period\n(repositories package);
+
+if (Query succeeded?) then (no)
+  |API|
+  :Return an error (503);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Service|
+:Format the result in the requested format\n(services package);
+
+|API|
+if (format = csv?) then (yes)
+  :Return 200 OK\nContent-Type: text/csv\nContent-Disposition: attachment;\nfilename=export.csv;
+else (no)
+  :Return 200 OK\nContent-Type: application/json\n[{iso3, country_name, indicator_code,\nindicator_name, year, value, unit}];
+endif
+note right
+  Empty result (no matching Observations):
+  empty array [] or CSV header row only.
+  Not an error (DR-04).
+end note
+
+|API client|
+stop
+
+@enduml

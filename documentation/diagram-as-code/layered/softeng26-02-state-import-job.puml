@@ -1,0 +1,61 @@
+@startuml state_import_job
+!include ../style.puml
+
+skinparam titleFontColor #B8860B
+skinparam ArrowColor #B8860B
+skinparam ArrowFontColor #B8860B
+skinparam nodesep 70
+skinparam ranksep 60
+
+title ImportJob - Lifecycle of an import job (layered)
+
+state Scheduled
+state Running
+state Completed
+state Failed
+state checkImport <<choice>>
+
+Scheduled : entry / status = SCHEDULED
+Scheduled : source, start date recorded
+Scheduled : waiting for the system to start the import
+
+Running : entry / status = RUNNING
+Running : fetching data from the external service
+Running : upserting Country and Observation records
+
+Completed : entry / status = COMPLETED
+Completed : end date and row count stored
+Completed : database reflects the latest imported data
+
+Failed : entry / status = FAILED
+Failed : end date and error message stored
+Failed : previous data left unchanged (NFR-REL-02)
+
+[*] --> Scheduled : create(source)\n[administrator key valid, source known]\n/ POST /api/admin/import returns 202
+
+Scheduled --> Running : start\n/ system begins fetching
+
+Running --> checkImport
+checkImport --> Completed : [import succeeded]\n/ all records upserted (DR-05)
+checkImport --> Failed : [network error or database error]\n/ previous data unchanged (NFR-REL-02)
+
+Completed --> [*]
+Failed --> [*]
+
+note right of Scheduled
+  Layered architecture: the ImportJob is created
+  by ImportService (services package) and saved
+  by ImportJobRepository (repositories package).
+  Every status update goes through the same
+  repository.
+end note
+
+note bottom of Failed
+  Failed is a final status. The administrator
+  triggers a new import with
+  POST /api/admin/import, which creates
+  a new ImportJob. Failed jobs are kept
+  for audit (NFR-REL-03, DR-09).
+end note
+
+@enduml

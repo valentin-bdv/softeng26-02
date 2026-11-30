@@ -1,0 +1,80 @@
+@startuml uc6_activity
+!include ../style.puml
+
+skinparam titleFontColor #B8860B
+title UC6 - Export data as CSV or JSON (MVC)
+
+|#FAFAFA|API client|
+|#E6E6E6|Controller|
+|#DCDCDC|Model|
+
+|API client|
+start
+:Send ""GET /api/observations""\n""?countries={iso3,...}&indicators={code,...}""\n""&from={y1}&to={y2}&format={json|csv}"";
+note right
+  Preconditions:
+  - indicators and observations imported (UC7)
+  - API and database available
+  - API client: a script, curl or Postman.
+  No CLI in MVC.
+end note
+
+|Controller|
+:Validate the parameters\n(FastAPI router, Pydantic schema);
+
+if (ISO3 format for every country code,\nvalid indicator code format,\nfrom ≤ to, period within 1975\nto the latest available year?) then (no)
+  :Return an error (400)\nexplaining the invalid parameter\n(NFR-SEC-03);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Model|
+:Load Country and Indicator records by code;
+
+if (Query succeeded?) then (no)
+  |Controller|
+  :Return an error (503);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Controller|
+if (All countries and indicators known?) then (no)
+  :Return an error (404)\n(NFR-REL-01);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Model|
+:Load Observations matching\ncountries, indicators and period;
+
+if (Query succeeded?) then (no)
+  |Controller|
+  :Return an error (503);
+  |API client|
+  stop
+else (yes)
+endif
+
+|Model|
+:Format the result in the requested format;
+
+|Controller|
+if (format = csv?) then (yes)
+  :Return 200 OK\nContent-Type: text/csv\nContent-Disposition: attachment;\nfilename=export.csv;
+else (no)
+  :Return 200 OK\nContent-Type: application/json\n[{iso3, country_name, indicator_code,\nindicator_name, year, value, unit}];
+endif
+note right
+  Empty result (no matching Observations):
+  empty array [] or CSV header row only.
+  Not an error (DR-04).
+end note
+
+|API client|
+stop
+
+@enduml
