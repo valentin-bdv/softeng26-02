@@ -1,4 +1,4 @@
-@startuml uc5_activity
+@startuml softeng26-02-uc05-activity
 !include ../style.puml
 
 skinparam titleFontColor #B8860B

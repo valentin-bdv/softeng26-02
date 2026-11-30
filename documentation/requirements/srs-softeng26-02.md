@@ -252,7 +252,7 @@ Writing rules, so that all use cases read as one document:
 **Diagrams**
 
 - Activity diagram for layered: [softeng26-02-uc01-activity.puml](../diagram-as-code/layered/softeng26-02-uc01-activity.puml) ([SVG](../diagram-as-code/layered/softeng26-02-uc01-activity.svg))
-- Activity diagram for mvc: [softeng26-02-uc01-activity.puml](../diagram-as-code/mvc/softeng26-02-uc01-activity.puml) ([SVG](../diagram-as-code/mvc/softeng26-02-uc01-activity-mvc.svg))
+- Activity diagram for mvc: [softeng26-02-uc01-activity.puml](../diagram-as-code/mvc/softeng26-02-uc01-activity.puml) ([SVG](../diagram-as-code/mvc/softeng26-02-uc01-activity.svg))
 
 ---
 

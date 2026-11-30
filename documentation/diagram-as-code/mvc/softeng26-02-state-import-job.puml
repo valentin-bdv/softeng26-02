@@ -1,4 +1,4 @@
-@startuml state_import_job
+@startuml softeng26-02-state-import-job
 !include ../style.puml
 
 skinparam titleFontColor #B8860B

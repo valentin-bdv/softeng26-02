@@ -1,4 +1,4 @@
-@startuml state_custom_index
+@startuml softeng26-02-state-custom-index
 !include ../style.puml
 
 ' Same colours as the UC2 state diagram: title, arrows and
