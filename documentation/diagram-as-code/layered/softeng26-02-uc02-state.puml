@@ -11,7 +11,7 @@ skinparam ArrowFontColor #B8860B
 skinparam nodesep 80
 skinparam ranksep 65
 
-title UC2 - Animation of an indicator over time (1975 to the latest available year)
+title UC2 - Animation of an indicator over time (1975 to the latest available year)\nLayered architecture
 
 state Idle
 state Loading
@@ -80,6 +80,15 @@ note right of Active
   Global colour scale is fixed on entry so colours
   keep the same meaning across all frames.
   Map geometry is never reloaded; only fill colours update.
+end note
+
+note left of Loading
+  Layered architecture: this state machine lives in
+  the single responsive web frontend (desktop and
+  smartphone). The ""api"" module sends the request
+  to the REST API, where the router (api package)
+  calls ObservationService (services package), which
+  reads ObservationRepository (repositories package).
 end note
 
 @enduml
