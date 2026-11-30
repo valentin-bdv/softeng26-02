@@ -394,15 +394,157 @@ Writing rules, so that all use cases read as one document:
 
 ### 3.5 UC5 — Create a custom index and get the country ranking
 
-*To be written by Jules.*
+**ID and name:** UC5 — Create a custom index (weighted indicators) and get the country ranking
+
+**Actor:** API client
+
+**Preconditions**
+
+- The indicators and their observations have been imported (UC7).
+- The REST API and the database are available.
+- The API client is any program calling the REST API directly: a script, `curl`, Postman, or the CLI `globe` in the layered architecture. UC5 has no screen in the frontend (in the MVC architecture, neither the desktop nor the smartphone View offers it).
+
+**Main flow**
+
+1. The API client sends the definition of the index: `POST /api/indices` with a name, an optional description and a list of components. Each component gives an indicator code, a weight, a normalisation method (`MIN_MAX` or `Z_SCORE`, default `MIN_MAX`) and a direction (`HIGHER_IS_BETTER` or `LOWER_IS_BETTER`, default `HIGHER_IS_BETTER`).
+2. The API validates the request body: a non-empty name, 1 to 10 components with different indicators, weights greater than 0 that sum to 1 (DR-08, with a tolerance of 0.001), and known values for the normalisation method and the direction.
+3. The system checks that every indicator of the components exists.
+4. The system stores the CustomIndex with the status `DRAFT` and its IndexComponents, and returns HTTP 201 with the identifier of the index and its status.
+5. The API client requests the ranking for one year: `GET /api/indices/{id}/ranking?year={y}`.
+6. The API checks that the year is between 1975 and the latest available year.
+7. The system reads the index, its components and the observations of its indicators for that year.
+8. The system keeps only the countries that have a value for **every** indicator of the index. A missing value has no observation (DR-04) and is never replaced by 0, so a country with a missing value is excluded from the ranking.
+9. For each indicator, the system normalises the values over the kept countries:
+   - `MIN_MAX`: `(x − min) / (max − min)`, a value between 0 and 1;
+   - `Z_SCORE`: `(x − mean) / standard deviation`;
+   - `LOWER_IS_BETTER`: the normalised value is reversed (`1 − v` for min-max, `−v` for z-score), so that a better value always gives a higher score (for example CO₂ emissions);
+   - if all kept countries have the same value for an indicator, this indicator adds 0 to every score.
+10. The system computes the score of each country, `score = Σ (weight × normalised value)`, sorts the countries by decreasing score and assigns the ranks (countries with the same score share the same rank).
+11. If the index has the status `DRAFT`, its status becomes `COMPUTED`. The ranking itself is not stored: it is computed again at each request (DR-08).
+12. The API returns HTTP 200 with the index, the year, the ranking (rank, ISO3 code, country name, score) and the list of excluded countries with their missing indicators.
+13. Optionally, the API client shares the index: `POST /api/indices/{id}/publish`. The status becomes `PUBLISHED` and the index is listed by `GET /api/indices`, so that other API clients can read its definition and request its ranking for any year.
+
+**Alternative flows**
+
+- **2a. Invalid body:** missing name, no component or more than 10, the same indicator twice, a weight not greater than 0, weights not summing to 1, or an unknown normalisation method or direction. The API returns HTTP 400 and says which field is invalid (NFR-SEC-03). The use case ends.
+- **3a. Unknown indicator:** at least one indicator code does not exist. The API returns HTTP 404 with the list of unknown codes. Nothing is stored and the use case ends.
+- **3b, 7a. Database unavailable:** the API returns HTTP 503 (NFR-REL-04). The API client can send the same request again later.
+- **6a. Invalid year:** the year is missing, not a number, or outside 1975 to the latest available year. The API returns HTTP 400. The use case ends.
+- **7b. Unknown index:** no custom index has this identifier. The API returns HTTP 404. The use case ends.
+- **8a. Not enough data:** fewer than 2 countries have a value for every indicator in that year (for example an index using access to electricity, which has no value before 1990). The API returns HTTP 404 with the message "Not enough data to rank countries for this year", and the status of the index does not change. The API client can request another year (back to step 5).
+- **11a. Index already computed or published:** the ranking is computed in the same way, and the status does not change.
+- **13a. Index not computed:** the index still has the status `DRAFT`. The API returns HTTP 400 with the message "Compute a ranking first", and the status does not change.
+
+**Postconditions**
+
+- The custom index is stored with the status `COMPUTED` (or `PUBLISHED` after step 13), with its components. Its definition cannot be changed afterwards: to change a weight, the API client creates a new index.
+- The ranking of the requested year has been returned; no observation has been changed.
+- An administrator can later archive the index with `POST /api/indices/{id}/archive` and the administrator key (NFR-SEC-02). An archived index is no longer listed, but its definition and its rankings stay readable through its identifier.
+
+**Lifecycle of a custom index**
+
+| Status | Meaning | Leaves the status when |
+|---|---|---|
+| `DRAFT` | Stored, but no ranking has been computed yet. | A ranking is computed (→ `COMPUTED`), or an administrator archives it (→ `ARCHIVED`). |
+| `COMPUTED` | At least one ranking has been computed: the index is usable. Its identifier can be shared directly. | It is published (→ `PUBLISHED`), or an administrator archives it (→ `ARCHIVED`). |
+| `PUBLISHED` | Shared: listed by `GET /api/indices` for every API client. | An administrator archives it (→ `ARCHIVED`). |
+| `ARCHIVED` | Withdrawn: no longer listed, still readable through its identifier. Final status. | Never. |
+
+**Diagrams**
+
+- Activity diagram, layered: [softeng26-02-uc05-activity.puml](../diagram-as-code/layered/softeng26-02-uc05-activity.puml) ([SVG](../diagram-as-code/layered/softeng26-02-uc05-activity.svg))
+- Activity diagram, MVC: [softeng26-02-uc05-activity.puml](../diagram-as-code/mvc/softeng26-02-uc05-activity.puml) ([SVG](../diagram-as-code/mvc/softeng26-02-uc05-activity.svg))
+- State diagram of a custom index, layered: [softeng26-02-state-custom-index.puml](../diagram-as-code/layered/softeng26-02-state-custom-index.puml) ([SVG](../diagram-as-code/layered/softeng26-02-state-custom-index.svg))
+- State diagram of a custom index, MVC: [softeng26-02-state-custom-index.puml](../diagram-as-code/mvc/softeng26-02-state-custom-index.puml) ([SVG](../diagram-as-code/mvc/softeng26-02-state-custom-index.svg))
 
 ### 3.6 UC6 — Export data as CSV or JSON
 
-*To be written by Edrik.*
+**ID and name:** UC6 — Export data as CSV or JSON
+
+**Actor:** API client
+
+**Preconditions**
+
+- Indicators and their observations have been imported (UC7).
+- The REST API and the database are available.
+- The API client is any program calling the REST API: a script, `curl`, Postman, or the CLI `globe export` in the layered architecture.
+
+**Main flow**
+
+1. The API client selects the data to export: one or more countries (ISO3 codes), one or more indicators (indicator codes), an optional time range (`from` and `to` years, defaulting to 1975 to the latest available year), and an optional format (`json` or `csv`, default `json`).
+2. The API client sends `GET /api/observations?countries={iso3,...}&indicators={code,...}&from={y1}&to={y2}&format={json|csv}`. Layered: the CLI `globe export` builds this request and calls the REST API; it never accesses the database directly.
+3. The API validates the parameters: ISO3 format for every country code, valid indicator code format, `from` ≤ `to`, and the period within 1975 to the latest available year (DR-06, NFR-SEC-03). Layered: the service layer validates; MVC: the Controller validates.
+4. The API reads the Country and Indicator records to check they exist. Layered: through the repositories package; MVC: through the Model.
+5. The API reads the matching Observations from the database.
+6. The API serialises the result in the requested format:
+   - **JSON** (default): a JSON array of objects `{iso3, country_name, indicator_code, indicator_name, year, value, unit}`, with `Content-Type: application/json`.
+   - **CSV** (`?format=csv`): a CSV file with the same columns and a header row, with `Content-Type: text/csv; charset=utf-8` and `Content-Disposition: attachment; filename=export.csv`.
+7. The API returns HTTP 200 with the serialised data. If no Observation matches the selection, the response is an empty JSON array or a CSV with only the header row. This is not an error (DR-04).
+8. Layered: the CLI prints the output to stdout or writes it to a file.
+
+**Alternative flows**
+
+- **3a. Invalid parameters:** a country code is not three letters, an indicator code is malformed, `from` is after `to`, or a year is outside 1975 to the latest available year. The API returns HTTP 400 with an explanation (NFR-SEC-03). The use case ends.
+- **4a. Unknown country or indicator:** at least one code does not match a stored record, including World Bank aggregates such as `WLD` (NFR-REL-01). The API returns HTTP 404. The use case ends.
+- **5a. Database unavailable:** the API returns HTTP 503 (NFR-REL-04). The API client can retry the same request.
+
+**Postconditions**
+
+- The requested observations have been returned in the chosen format.
+- No data has been changed (read-only use case, NFR-SEC-01).
+- After an error (3a, 4a, 5a), no data is returned.
+
+**Diagrams**
+
+- Activity diagram, layered: [softeng26-02-uc06-activity.puml](../diagram-as-code/layered/softeng26-02-uc06-activity.puml) ([SVG](../diagram-as-code/layered/softeng26-02-uc06-activity.svg))
+- Activity diagram, MVC: [softeng26-02-uc06-activity.puml](../diagram-as-code/mvc/softeng26-02-uc06-activity.puml) ([SVG](../diagram-as-code/mvc/softeng26-02-uc06-activity.svg))
 
 ### 3.7 UC7 — Administer the data import and update
 
-*To be written by Edrik.*
+**ID and name:** UC7 — Administer the import and update of World Bank and GISCO data
+
+**Actor:** Administrator
+
+**Preconditions**
+
+- The REST API and the database are available.
+- The administrator has the administrator key (NFR-SEC-02).
+- For a World Bank import: the World Bank Indicators API is reachable.
+- For a GISCO import: the Eurostat GISCO download service is reachable.
+
+**Main flow**
+
+1. The administrator triggers an import by sending `POST /api/admin/import` with the source (`WORLD_BANK` or `GISCO`) in the request body, and the administrator key in an HTTP header (NFR-SEC-02). Layered: the administrator uses the CLI `globe import --source world_bank|gisco` or calls the API directly; MVC: the administrator calls the API directly.
+2. The API validates the administrator key and the source (NFR-SEC-02, NFR-SEC-03). Layered: the service layer validates; MVC: the Controller validates.
+3. The system creates an ImportJob with status `SCHEDULED` and returns HTTP 202 Accepted with the job identifier (DR-09). The import then runs asynchronously.
+4. The system starts the import and sets the ImportJob status to `RUNNING`. Layered: the service layer drives the import; MVC: the Model drives it.
+   - **World Bank import:** the system fetches the full country list from the World Bank Indicators API v2 (`https://api.worldbank.org/v2/countries?format=json`, paginated), filters out aggregates (`region.id == "NA"`, DR-01), upserts Country records, then fetches observations for each curated indicator (DR-07), paginating through the API. Existing observations are replaced, not duplicated (DR-05). Missing values (`"value": null`) create no Observation row (DR-04).
+   - **GISCO import:** the system downloads `CNTR_RG_20M_2024_4326.geojson` from Eurostat GISCO, reads the `ISO3_CODE` and `MultiPolygon` geometry of each feature, and updates the matching Country record. GISCO features without a matching Country are not stored (DR-03).
+5. World Bank and GISCO data are joined on the ISO3 code only (DR-02).
+6. When all data has been stored, the system sets the ImportJob status to `COMPLETED` and updates the end date and the count of rows imported (NFR-REL-03).
+7. The administrator polls the job status at any time: `GET /api/admin/import/{id}`, with the administrator key (NFR-SEC-02).
+
+**Alternative flows**
+
+- **2a. Missing or invalid administrator key:** the API returns HTTP 403. No ImportJob is created. The use case ends.
+- **2b. Unknown source:** the source is not `WORLD_BANK` or `GISCO`. The API returns HTTP 400 (NFR-SEC-03). No ImportJob is created. The use case ends.
+- **4a. External service unavailable:** the World Bank API or the GISCO download service cannot be reached. The system sets the ImportJob status to `FAILED` and stores the error message (DR-09). The previously imported data is left unchanged (NFR-REL-02). The administrator may trigger a new import later (back to step 1, creating a new ImportJob).
+- **4b. Database error during import:** the system sets the ImportJob status to `FAILED` and stores the error message. The previously imported data is left unchanged (NFR-REL-02).
+- **7a. Database unavailable at poll time:** the API returns HTTP 503 (NFR-REL-04).
+- **7b. Unknown job:** no ImportJob has this identifier. The API returns HTTP 404.
+
+**Postconditions**
+
+- The ImportJob record has its final status (`COMPLETED` or `FAILED`), start and end dates, row count and, if applicable, error message (DR-09, NFR-REL-03).
+- If `COMPLETED`: the Country and Observation records in the database reflect the imported data.
+- If `FAILED`: the previously imported data is unchanged and the application continues to serve requests (NFR-REL-02).
+
+**Diagrams**
+
+- Activity diagram, layered: [softeng26-02-uc07-activity.puml](../diagram-as-code/layered/softeng26-02-uc07-activity.puml) ([SVG](../diagram-as-code/layered/softeng26-02-uc07-activity.svg))
+- Activity diagram, MVC: [softeng26-02-uc07-activity.puml](../diagram-as-code/mvc/softeng26-02-uc07-activity.puml) ([SVG](../diagram-as-code/mvc/softeng26-02-uc07-activity.svg))
+- State diagram of an import job, layered: [softeng26-02-state-import-job.puml](../diagram-as-code/layered/softeng26-02-state-import-job.puml) ([SVG](../diagram-as-code/layered/softeng26-02-state-import-job.svg))
+- State diagram of an import job, MVC: [softeng26-02-state-import-job.puml](../diagram-as-code/mvc/softeng26-02-state-import-job.puml) ([SVG](../diagram-as-code/mvc/softeng26-02-state-import-job.svg))
 
 ---
 
@@ -511,7 +653,7 @@ Relationships:
 
 | ID | Requirement |
 |---|---|
-| NFR-SEC-01 | Public API endpoints are read-only, except the creation of custom indices (UC5). |
+| NFR-SEC-01 | Public API endpoints are read-only, except the creation and publication of custom indices (UC5). Archiving a custom index requires the administrator key (see NFR-SEC-02). |
 | NFR-SEC-02 | Import and update operations (UC7) require an administrator key sent in an HTTP header. |
 | NFR-SEC-03 | Every API input (indicator code, country code, year, weights) is validated; invalid input returns HTTP 400 with an explanation. |
 | NFR-SEC-04 | Database access uses parameterised queries only. |
